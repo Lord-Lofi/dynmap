@@ -1,0 +1,84 @@
+# Builds the Spigot/Paper plugin JAR for a release tag and attaches it to that
+# release, with GitHub-signed build provenance.
+#
+# Runs by itself when a release is published. For an existing tag, run it by
+# hand: Actions → Release JAR → Run workflow, and enter the tag. Attaching
+# works for published and draft releases; if the tag has no release yet, the
+# JAR is kept as this run's artifact instead.
+#
+# The plugin version is the tag without a leading "v" or "ce-" (tag v3.10.0 or
+# ce-3.10.0 builds version 3.10.0).
+name: Release JAR
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build, for example v3.10.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # attach the JAR to the release
+      id-token: write # sign the build provenance
+      attestations: write # store the build provenance
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Work out the version from the tag
+        id: version
+        run: |
+          version=${TAG#v}
+          version=${version#ce-}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Build the Spigot/Paper plugin
+        env:
+          ORG_GRADLE_PROJECT_version: ${{ steps.version.outputs.version }}
+          ORG_GRADLE_PROJECT_fullVersion: ${{ steps.version.outputs.version }}
+        run: ./gradlew :spigot:build --console=plain
+
+      # Records, signed by GitHub, that this JAR was built by this workflow from
+      # this tag. Check it with: gh attestation verify <jar> --repo Lord-Lofi/dynmap
+      - name: Record the build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: target/Dynmap-CE-*-spigot.jar
+
+      - name: Upload the JAR as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Dynmap-spigot-${{ env.TAG }}
+          path: target/Dynmap-CE-*-spigot.jar
+          if-no-files-found: error
+
+      - name: Attach the JAR to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" target/Dynmap-CE-*-spigot.jar --clobber --repo "$GITHUB_REPOSITORY"
+            echo "Attached the JAR to release $TAG."
+          else
+            echo "No release for $TAG yet. The JAR is in this run's artifacts."
+          fi
