@@ -41,6 +41,12 @@ jobs:
         uses: gradle/actions/dependency-submission@v6
         with:
           dependency-graph-include-projects: '^:(DynmapCore|DynmapCoreAPI|dynmap-api|spigot|bukkit-helper.*|paper-helper.*)$'
+          # Only what can end up in the plugin at runtime. The helpers compile
+          # against Minecraft server jars (compileOnly: the server provides them,
+          # with their own Netty, Log4j, Guava and so on), and tests aren't
+          # shipped, so those classpaths would only add alerts for code this
+          # plugin never ships.
+          dependency-graph-include-configurations: '^runtimeClasspath$'
 
   dependency-review:
     if: github.event_name == 'pull_request'
