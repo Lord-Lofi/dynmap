@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - v3.0-community-edition
+      - main # this fork's default branch
     tags:
       - 'ce-[0-9]*'
   workflow_dispatch:
   pull_request:
     branches:
       - 'v3.0-community-edition'
+      - main # this fork's default branch
 
 permissions:
   contents: read

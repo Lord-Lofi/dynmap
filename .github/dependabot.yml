@@ -1,0 +1,41 @@
+# This fork tracks upstream (webbukkit/dynmap's v3.0-community-edition), so
+# Gradle dependencies follow upstream: Dependabot opens security updates only,
+# not routine version bumps (which would make upstream syncs conflict).
+# GitHub Actions are this fork's own, so they get weekly version updates.
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # 0 turns off version updates; security updates still open.
+    open-pull-requests-limit: 0
+    # Minecraft platform APIs are updated by hand (upstream) with each
+    # Minecraft release.
+    ignore:
+      - dependency-name: "org.spigotmc:*"
+      - dependency-name: "io.papermc.*"
+      - dependency-name: "net.minecraftforge*"
+      - dependency-name: "net.neoforged*"
+      - dependency-name: "net.fabricmc*"
+      - dependency-name: "com.mojang:*"
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"

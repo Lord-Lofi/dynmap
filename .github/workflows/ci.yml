@@ -1,0 +1,49 @@
+# Builds the Spigot/Paper plugin (and the core it includes) on every pull
+# request and every push to main, and runs DynmapCore's unit tests.
+# The job name "check" is the required status check in the "main – review"
+# ruleset, so keep the job name, or pass --check NAME to apply-baseline.sh.
+#
+# Forge and Fabric aren't built here: this fork ships the Spigot/Paper jar.
+# Upstream's "Build platform jars" workflow (build-platforms.yml) still builds
+# every platform as an extra, non-required check.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      # The Paper 26.x helper needs Java 25; older code is compiled for older
+      # Java versions by the build itself.
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Run DynmapCore's unit tests and build the Spigot/Paper plugin
+        run: ./gradlew :DynmapCore:test :spigot:build --console=plain
+
+      - name: Upload the plugin JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: Dynmap-spigot
+          path: target/Dynmap-CE-*-spigot.jar
+          if-no-files-found: error
